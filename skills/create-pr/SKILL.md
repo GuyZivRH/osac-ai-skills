@@ -2,7 +2,7 @@
 name: create-pr
 description: Create a PR on an OSAC component repo (including the osac mono-repo, which may need per-component validation for multiple touched components in one pass) using the fork-based workflow. Runs repo-specific validation (build, test, lint), pushes to the developer's push remote, and opens a PR against the upstream repo with proper title format. Use when the user says 'create PR', 'open PR', 'submit for review', 'push and create PR', or when finishing a feature branch.
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # Create PR
@@ -21,6 +21,8 @@ Create a PR on an OSAC component repo using the fork-based workflow.
 ## Step 1: Detect Context
 
 Determine which component repo you're in and gather branch state.
+Honor a developer request to pause after the pre-flight report, including
+on advisory-only results. Record it as a pause request.
 
 ```bash
 REPO_DIR=$(git rev-parse --show-toplevel)
@@ -232,7 +234,8 @@ commit, refresh Step 1's context, and rerun Steps 2–4 with a new report.
 The developer can also provide dispositions for the current report.
 
 **PASS:** Show the report, including any advisory findings. Continue
-normally to Step 5 unless the developer requests a disposition.
+normally unless the developer requested a pause or disposition. If
+paused, wait for a new direction on this report before Step 5.
 
 **With dispositions:** Use the
 [developer decision rules](references/finding-dispositions.md#developer-decisions)
@@ -245,7 +248,7 @@ Failed validation and `INVALID` always stop publication.
 
 ## Step 5: Push to Push Remote
 
-Always push to `$PUSH_REMOTE`, never to `$UPSTREAM_REMOTE`.
+Push only to the developer's fork at the effective push URL.
 
 Before pushing on either path, check the outgoing branch history and
 any prepared publication material using
@@ -259,8 +262,12 @@ Immediately after the checks pass, push only the reviewed full HEAD SHA
 (`$REVIEWED_HEAD`) to the approved fork branch:
 
 ```bash
-git push --no-follow-tags "$PUSH_REMOTE" "$REVIEWED_HEAD:refs/heads/$BRANCH"
+git push --no-follow-tags --recurse-submodules=no "$PUSH_REMOTE" "$REVIEWED_HEAD:refs/heads/$BRANCH"
 ```
+
+If the disposition push fails, stop and report the failure. Any retry
+requires the same immediate checks and exact SHA refspec. Do not force
+or fall back to the ordinary push.
 
 **Ordinary path:**
 
@@ -268,7 +275,8 @@ git push --no-follow-tags "$PUSH_REMOTE" "$REVIEWED_HEAD:refs/heads/$BRANCH"
 git push -u "$PUSH_REMOTE" "$BRANCH"
 ```
 
-If push fails due to diverged history, do not force-push automatically. Show the push error to the user and ask them for explicit instructions on how to proceed.
+If an ordinary push fails, report the error and ask how to proceed.
+Force-pushing on the ordinary path requires explicit user confirmation.
 
 ## Step 6: Determine PR Title
 
@@ -297,14 +305,14 @@ If none, omit the prefix — just use a descriptive title.
 — the `osac` mono-repo — so this step creates a single PR covering every
 component touched in `$TOUCHED_COMPONENTS`, not one PR per component.
 
-Determine the upstream repo from the resolved upstream remote. On the
-ordinary path, resolve the fork owner as below. For dispositions, use
-the fork owner verified from the effective push destination.
+Determine the upstream repo from the resolved upstream remote:
 
 ```bash
 UPSTREAM=$(gh repo view "$(git remote get-url "$UPSTREAM_REMOTE")" --json nameWithOwner -q .nameWithOwner)
-FORK_OWNER=$(gh repo view "$(git remote get-url "$PUSH_REMOTE")" --json owner -q .owner.login)
 ```
+
+Resolve `$FORK_OWNER` from `git remote get-url --push "$PUSH_REMOTE"`.
+On the disposition path, use the fork owner from the verified scope.
 
 Construct the title from the ticket key and a short description (ask the user if unclear):
 
@@ -317,9 +325,10 @@ the trailer with this skill's `metadata.version` value and check the
 title, body and links for publication safety. On the disposition path, include
 the [disposition summary](references/finding-dispositions.md#publication-safety)
 in the body, recheck the bindings and pushed ref immediately before
-creation, and set `PR_MODE=(--draft)`. Set `PR_MODE=()` on the ordinary
-path. If draft creation fails, stop and report the state of the fork
-branch. Ordinary CI, human review, and merge requirements still apply.
+creation, and set `PR_MODE=(--draft)`. Use `PR_MODE=()` for an ordinary PR.
+If draft creation fails, stop and report the fork state. Retry only as
+a draft with fresh checks. Ordinary CI, human review, and merge
+requirements still apply.
 
 ```bash
 gh pr create \
@@ -357,8 +366,9 @@ Display the PR URL as a clickable markdown link:
 PR created: [#<number>](<url>)
 ```
 
-If published with dispositions, verify the PR is a draft on the reviewed
-head and report `PROCEED WITH DISPOSITIONS` with the publication-safe summary.
+If published with dispositions, verify draft status, head and base per
+the [publication checks](references/finding-dispositions.md#before-push-and-pr-creation).
+Report `PROCEED WITH DISPOSITIONS` with the publication-safe summary.
 
 If PRs in genuinely separate repos exist (e.g. `osac` + `osac-test-infra` — not
 just multiple components within `osac`, which is one PR), remind: "Link
@@ -398,29 +408,25 @@ gh auth login
 
 ### Push rejected (branch already exists on remote)
 
-Do not force-push automatically. Show the push error to the user and ask them for explicit instructions on how to proceed.
+Apply the retry rules in Step 5 for the selected path.
 
 ### PR already exists
 
-```bash
-gh pr list --repo <upstream> --head <push-remote-owner>:<branch>
-```
-
-If a PR already exists, show its URL instead of creating a duplicate.
-On the disposition path, check before pushing as well so the push can't
-update an open PR outside the draft workflow.
+Use the [fork branch lookup](references/finding-dispositions.md#before-push-and-pr-creation).
+Report an existing PR instead of creating a duplicate. On the disposition
+path, an existing open PR also stops the push.
 
 ## Red Flags
 
 **Never:**
-- Push to `$UPSTREAM_REMOTE` — always use `$PUSH_REMOTE`
+- Push to the upstream repository
 - Create a PR from `main`
 - Skip validation checks
 - Skip the pre-flight review gate (Step 4) or push after an INVALID result
 - Publish with blockers lacking valid dispositions or with decisions that are stale, incomplete, or lack affirmative developer direction
 - Create a ready-for-review PR or mark it ready as part of the disposition path
 - Expose sensitive material in branch history, the PR, or linked material
-- Force-push without user confirmation
+- Force-push on the disposition path, or without user confirmation on the ordinary path
 - Create a PR with failing tests
 - Amend an existing commit — always create a new one
 
