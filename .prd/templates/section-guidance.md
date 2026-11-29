@@ -157,17 +157,29 @@ These apply across all sections:
 
 ## In Scope
 
-- Bullet list; each item should trace to a user story below it, not
-  restate one. "Tenants can create persistent volumes on CaaS clusters"
-  duplicates a user story with no new boundary — omit it. "Storage is
-  available on both new and pre-existing clusters after upgrade" adds a
-  boundary a user story alone wouldn't convey — keep it.
-- Only state a cross-cutting dimension's in-scope content when the
-  feature's Jira issue plausibly touches that dimension (per
-  `osac-dimensions.md`'s triage rule). Do not add a bullet for every
-  dimension in the checklist just to show coverage.
-- If there is little to say beyond what the user stories already convey,
-  a short list (2-4 items) is correct — do not pad to look thorough.
+- State the coverage boundary: which use cases, personas, resources,
+  environments, or situations this increment includes. Add a bullet only
+  when it changes what a reader would understand from the User Stories.
+  One clear boundary is enough; do not create a bullet per story or target
+  a particular number of bullets. Stop after stating who, which resources or
+  use cases, and under what conditions. Do not append lifecycle, status,
+  cleanup, or failure behavior to a boundary paragraph; shortening a
+  requirements list into prose still duplicates User Stories.
+- "Tenants can create persistent volumes on CaaS clusters" repeats a user
+  story and adds no boundary. "Storage is available on both new and
+  pre-existing clusters after upgrade" clarifies which clusters are covered.
+- When revising an existing scope list, rebuild it from coverage decisions;
+  do not keep its topic headings as one bullet each. For DNS naming, a
+  boundary is "provider-enabled names for new and existing OSAC-managed VMs
+  on supported tenant networks in a provider-managed private zone."
+  Publication status, cleanup, and resolver behavior do not become separate
+  scope bullets just because the source gives them headings. Decide whether
+  independently deliverable ExternalIP naming belongs in this increment.
+- Use cross-cutting dimensions only when the Jira issue plausibly touches
+  them (per `osac-dimensions.md`'s triage rule). Include a dimension here
+  only if it changes coverage, not to demonstrate checklist completion.
+  Keep observable behavior and motivation in User Stories, and implementation
+  choices in the design EP. Preserve genuine product eligibility constraints.
 - **Scope one step past the current state named in the Problem
   Statement**, not the finished version of the capability. Each later step
   is its own Feature under the same Outcome. Day-2 operations, lifecycle
