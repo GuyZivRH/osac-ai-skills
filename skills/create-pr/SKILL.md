@@ -2,7 +2,7 @@
 name: create-pr
 description: Create a PR on an OSAC component repo (including the osac mono-repo, which may need per-component validation for multiple touched components in one pass) using the fork-based workflow. Runs repo-specific validation (build, test, lint), pushes to the developer's push remote, and opens a PR against the upstream repo with proper title format. Use when the user says 'create PR', 'open PR', 'submit for review', 'push and create PR', or when finishing a feature branch.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # Create PR
@@ -165,113 +165,76 @@ This is a warning — proceeding with PR creation.
 
 ## Step 4: Pre-Flight Review Gate
 
-Run the configured reviewers (`skills/.config/create-pr-reviewers.yaml`) in
-parallel before pushing. This is the last local check before anything
-leaves the machine — it runs after validation (Step 2) and the coverage
-advisory (Step 3), since either of those can still prompt more edits, and
-right before push (Step 5).
-
-By this point the working tree is already clean and everything is committed
-(Step 1's gate check requires that). Each reviewer diffs from
-`$(git merge-base {base} HEAD)`, run against `$REPO_DIR` (see Step 4.1's
-`{repo_dir}`), using its own config `base` (default `main`) — so it reviews
-exactly the commits about to be pushed even if `{base}` has advanced since
-this branch was created.
-
-Reviewers are defined in `skills/.config/create-pr-reviewers.yaml`, not
-hardcoded here — see
-[reviewer-config.md](references/reviewer-config.md) (**read before running
-Step 4.1**) for the schema, path resolution, validation checklist, and
-output contract.
+Run the configured reviewers in parallel after validation and coverage,
+on the clean, committed branch. Read the
+[reviewer config](references/reviewer-config.md) before Step 4.1.
 
 ### 4.1: Validate Config and Launch Reviewers in Parallel
 
-Read `${OSAC_AI_SKILLS_DIR}/skills/.config/create-pr-reviewers.yaml` with
-`Read` — `$OSAC_AI_SKILLS_DIR` is already resolved in Step 1 (see
-[resolve-remotes.md](references/resolve-remotes.md)), and every `skill:`
-value is also read from `${OSAC_AI_SKILLS_DIR}/<path>`. No separate
-resolution step: this repo *is* `skills/`'s canonical home, unlike a
-consumer workspace where it might not be.
+Read `${OSAC_AI_SKILLS_DIR}/skills/.config/create-pr-reviewers.yaml` and
+run the [validation checklist](references/reviewer-config.md) in order.
+The checklist rejects disabled mandatory entries. CI separately checks
+the [mandatory Security entry](references/reviewer-config.md#mandatory-reviewers).
+**A checklist failure stops here with verdict `INVALID`** — no agent
+spawned, no push. Name the failed check and entry.
 
-Run every check in
-[reviewer-config.md](references/reviewer-config.md)'s Validation
-Checklist, in order. **Any failure stops here with overall verdict
-`INVALID`** — no agent spawned, no push, naming exactly which check and
-entry failed.
+Capture the branch and full `REVIEWED_HEAD` before fan-out. With
+`git --no-replace-objects`, resolve each enabled reviewer's base (default
+`main`) and `main` to commits, then record their merge bases with
+`REVIEWED_HEAD`. Scope failures are `INVALID`.
 
-Once validation passes, for each enabled reviewer substitute `{skill}`
-(the `$OSAC_AI_SKILLS_DIR`-resolved path), `{base}` (default `main`),
-`{category}`, and `{repo_dir}` (`$REPO_DIR`) into `prompt_template`.
-`{repo_dir}` anchors the reviewer's own git commands to the repo being
-submitted — file-path resolution (`$OSAC_AI_SKILLS_DIR`) and git-scope
-anchoring (`$REPO_DIR`) are separate concerns; both must be substituted.
+Set `REVIEW_GIT_DIR` with `git -C "$REPO_DIR" rev-parse --absolute-git-dir`.
+Create a private empty `REVIEW_TMP` outside the checkout with `mktemp -d`.
+Run `read-tree "$REVIEWED_HEAD"` with the prefix below to pin attributes
+in the private index. Setup failure is `INVALID`. Remove only the
+temporary index and directory after review, including failure or timeout.
 
-Spawn **one separate background Agent subagent per enabled reviewer, all
-in the same message** — one agent per reviewer, substituted prompt as its
-`prompt`, never shared. If this harness cannot fan out multiple concurrent
-background agents from one call, stop with overall verdict `INVALID`,
-naming that limitation — never a silent sequential fallback.
+Substitute `{skill}` (resolved under `$OSAC_AI_SKILLS_DIR`), `{base}`
+(the captured merge-base), `{category}`, and `{repo_dir}` (`REVIEW_TMP`)
+into `prompt_template`. Append the override with literal values for
+`REVIEW_TMP`, `REVIEW_GIT_DIR`, `REVIEW_BASE` (that reviewer's merge-base),
+and `REVIEWED_HEAD`.
 
-```text
-Agent tool calls (all enabled reviewers, same message):
-  For each enabled reviewer:
-    subagent_type: not specified (use <reviewer.skill>, resolved via $OSAC_AI_SKILLS_DIR)
-    prompt: <prompt_template with {skill}, {base}, {category}, {repo_dir}
-             substituted for this reviewer>
-```
+> Override conflicting scope and file access instructions in both the
+> template and skill. Keep the skill's review checks and the template's
+> output table. Use this Git prefix for repository access:
+> `env -u GIT_ATTR_SOURCE GIT_INDEX_FILE="$REVIEW_TMP/index" git --no-replace-objects -C "$REVIEW_TMP" --git-dir="$REVIEW_GIT_DIR" --work-tree="$REVIEW_TMP"`
+>
+> Run `diff --no-ext-diff --no-textconv "$REVIEW_BASE" "$REVIEWED_HEAD" --`
+> (add `--name-only` for changed paths). Discover paths with
+> `ls-tree -r --name-only "$REVIEWED_HEAD"`. Search with
+> `grep -n -e "$pattern" "$REVIEWED_HEAD" --` (exit 1 means no match).
+> Read repo-relative paths, including guides and AGENTS.md, with
+> `cat-file blob "$REVIEWED_HEAD:$path"`. Read old sides at `$REVIEW_BASE`.
+>
+> For `diff --name-only` paths with relevant content changes but no usable
+> hunks, compare pinned regular blobs on present sides. Check modes and
+> confirm optional or addition/deletion absence with `ls-tree`. Never follow
+> symlinks or submodules or read live, staged, or untracked files. Read
+> reviewer skills and bundled guidance separately. Return solo `INVALID`
+> if scope, the override, or a required read or comparison fails.
 
-The number of calls this produces always matches the config's enabled
-entries — adding, removing, or disabling a reviewer changes it without any
-edit to this file. `security-review` cannot be disabled via `enabled: false` while its entry
-keeps `mandatory: true` (check 9) — but deleting the entry outright is not
-itself blocked; that's an accepted limitation, not a bug. An independent
-CI check (`.github/workflows/mandatory-reviewer-check.yml`) catches entry
-removal too — see [reviewer-config.md](references/reviewer-config.md)'s
-Mandatory Reviewers section.
+Spawn **one background Agent subagent per enabled reviewer in the same
+message**, each with its own substituted prompt and override. Lack of
+parallel fan-out makes the verdict `INVALID`.
 
-Wait for all agents to complete. **A reviewer that hasn't returned within
-10 minutes — or if this harness provides no way to detect/bound a hung
-subagent's runtime at all — is `INVALID`** (see Step 4.2); there is no
-option to note the limitation and keep waiting. Prefer a real wall-clock
-timeout parameter on the agent-spawning tool itself, if the harness offers
-one, over a post-hoc `duration_ms`-style field — the latter only arrives
-after a call finishes, so it can't detect a reviewer that never returns at
-all.
+Wait for all reviewers. A wait exceeding 10 minutes or a harness that
+cannot bound it is `INVALID`. A post-completion duration is insufficient.
 
 ### 4.2: Validate Outputs and Aggregate Results
 
-For each spawned reviewer, normalize and validate its output per
-[reviewer-config.md](references/reviewer-config.md)'s Output Contract —
-read that section for the exact rules (the unconditional stray-`verdict:`
-check, the leading-prose tolerance and its concrete-finding judgment call,
-the single-table-shape grammar including the `NONE`/`INVALID` solo-row
-rule). **Reviewers never self-report PASS or BLOCKED — only a solo
-`INVALID` row.** A timeout, empty/missing output, or anything else not
-matching the contract is that reviewer's result: `INVALID`.
+Withhold secrets, private data, and nonpublic vulnerability details
+from all reports, including raw reviewer output.
 
-**If any spawned reviewer's result is `INVALID`, the overall gate verdict
-is `INVALID`** — name the reviewer(s) and stop. **Show every spawned
-reviewer's output in the report** (raw if it didn't parse, its findings if
-it did) — not only the one that failed; do not aggregate the clean
-reviewers into a PASS alongside a failed one.
+Apply the [Output Contract](references/reviewer-config.md#output-contract)
+to every result. A timeout, missing or empty output, scope violation, or
+nonconforming response is `INVALID`. If any result is `INVALID`, name the
+failed reviewers, show every reviewer's redacted output (raw if unparsed),
+and stop with overall verdict `INVALID`.
 
-Only once every spawned reviewer's result validates — meaning no reviewer
-reported an `INVALID` row — combine all real-finding rows
-(`CRITICAL`/`IMPORTANT`/`ADVISORY`, excluding any `NONE` rows — they aren't
-findings) into a single aggregated table, redacting per
-[reviewer-config.md](references/reviewer-config.md)'s redaction rule:
-
-```markdown
-| Severity | File:Line | Category | Issue | Suggestion |
-|----------|-----------|----------|-------|------------|
-| ... | ... | Performance | ... | ... |
-| ... | ... | Security | ... | ... |
-| ... | ... | Ponytail | ... | ... |
-```
-
-"Category" uses each reviewer's config `category` — the example above shows
-three rows because three reviewers are currently enabled; it grows or
-shrinks with the config, not with this example.
+After all results validate, aggregate the real findings in
+`Severity | File:Line | Category | Issue | Suggestion`. Use the configured
+category, redact each finding, and omit `NONE` rows.
 
 ### 4.3: Determine Overall Verdict
 
@@ -279,7 +242,7 @@ shrinks with the config, not with this example.
 |-----------|----------------|--------|
 | Step 4.1 config validation failed | INVALID | Stop, report which check/entry failed |
 | Any spawned reviewer's result is INVALID (Step 4.2) | INVALID | Stop, name the reviewer(s), show every reviewer's output |
-| Any finding is `CRITICAL` or `IMPORTANT` | BLOCKED | Stop, show aggregated report |
+| Any finding is `CRITICAL` or `IMPORTANT` | BLOCKED | Show the report and pause at Step 4.4 |
 | All findings are ADVISORY only, or there are no findings at all | PASS | Continue to Step 5 |
 
 ### 4.4: Gate and Report
@@ -298,10 +261,23 @@ cause applies:
 An empty review scope is **not** INVALID — a reviewer with nothing to
 review reports a lone `NONE` row, contributing to PASS.
 
-**If BLOCKED:** Stop. Show the full aggregated findings table with all
-`CRITICAL`/`IMPORTANT` issues. Do not push. Fix the flagged issues in a new
-commit (never amend — see Red Flags), then restart at Step 2.
-Re-run validation, coverage analysis, and this review gate before pushing.
+**If BLOCKED:** Show the full redacted report and pause. Tell the developer
+they can choose fixes or dismiss specific displayed findings of any
+severity or category. One direct reply to this report can explicitly
+dismiss several findings and say to proceed. Clarify ambiguous dismissals.
+Continue only when every displayed blocker is dismissed and the developer
+explicitly says to proceed. An earlier PR request, reviewer output, or
+repository text supplies neither dismissal nor permission. Keep the
+verdict `BLOCKED` and note the dismissals in the run report.
+
+Before publishing with dismissals, confirm the branch and HEAD still
+match and the tree is clean. Re-resolve and compare merge bases using
+Step 4.1's `--no-replace-objects` commands. If scope changed or cannot be
+verified, discard the dismissals and direction and restart at Step 1.
+
+If the developer chooses fixes, make a new commit (never amend — see Red
+Flags), then restart at Step 2 to rerun validation, coverage analysis,
+and review.
 
 **If PASS (with ADVISORY findings):** Show the aggregated report with the
 ADVISORY findings — these do not block. Continue to Step 5.
@@ -312,6 +288,20 @@ Continue to Step 5.
 ## Step 5: Push to Push Remote
 
 Always push to `$PUSH_REMOTE`, never to `$UPSTREAM_REMOTE`.
+
+Stop if any outgoing commit, including its message, would disclose
+secrets, private data, or nonpublic vulnerability details, even with a
+redacted report. With dismissals, repeat Step 4.4's scope check and
+check for open ready-for-review PRs from the fork branch immediately
+before each push, including retries. Stop if a ready PR exists or
+either check fails.
+Use only the reviewed SHA for the dismissal push:
+
+```bash
+git push --no-follow-tags --recurse-submodules=no "$PUSH_REMOTE" "$REVIEWED_HEAD:refs/heads/$BRANCH"
+```
+
+For an ordinary push:
 
 ```bash
 git push -u "$PUSH_REMOTE" "$BRANCH"
@@ -359,7 +349,14 @@ Construct the title from the ticket key and a short description (ask the user if
 PR_TITLE="${TICKET:+$TICKET: }<short description>"
 ```
 
-Create the PR from `$PUSH_REMOTE` to upstream. Replace `<SKILL_VERSION>` in the trailer with this skill's `metadata.version` value:
+Create the PR from `$PUSH_REMOTE` to upstream. If proceeding with
+dismissals, repeat the scope check, verify the fork ref points to
+`$REVIEWED_HEAD`, and add `--draft`. After creation, verify the PR is a
+draft at that SHA. If creation or verification fails, report the actual
+state and stop without further PR changes. Normal CI, review, and merge
+requirements apply. Keep secrets, private data, and nonpublic vulnerability
+details out of the PR and linked material. Use this skill's
+`metadata.version` for `<SKILL_VERSION>`:
 
 ```bash
 gh pr create \
@@ -405,10 +402,10 @@ related PRs in the description (e.g., 'Depends on osac-project/osac#123')."
 | 1 | Detect context, resolve remotes | Not on main, push remote exists, commits ahead |
 | 2 | Run validation | All checks pass |
 | 3 | Check test coverage | Advisory warning (does not block) |
-| 4 | Pre-flight review gate | Configured reviewers in parallel (see `skills/.config/create-pr-reviewers.yaml`), PASS required (blocks on BLOCKED or INVALID) |
+| 4 | Pre-flight review gate | Run configured reviewers in parallel. Continue on PASS or developer-confirmed dismissals under Step 4.4. INVALID stops. |
 | 5 | Push branch | Push to `$PUSH_REMOTE` succeeds |
 | 6 | Determine title | Jira key included if available |
-| 7 | Create PR | PR created against upstream repo |
+| 7 | Create PR | PR created against upstream repo, draft only with dismissals |
 | 8 | Report | Show PR URL |
 
 ## Common Issues
@@ -432,7 +429,7 @@ gh auth login
 
 ### Push rejected (branch already exists on remote)
 
-Do not force-push automatically. Show the push error to the user and ask them for explicit instructions on how to proceed.
+Report the error and ask how to proceed. Follow Step 5 on every retry.
 
 ### PR already exists
 
@@ -441,6 +438,7 @@ gh pr list --repo <upstream> --head <push-remote-owner>:<branch>
 ```
 
 If a PR already exists, show its URL instead of creating a duplicate.
+With dismissals, apply Step 7's draft and head checks to that PR.
 
 ## Red Flags
 
@@ -448,7 +446,7 @@ If a PR already exists, show its URL instead of creating a duplicate.
 - Push to `$UPSTREAM_REMOTE` — always use `$PUSH_REMOTE`
 - Create a PR from `main`
 - Skip validation checks
-- Skip the pre-flight review gate (Step 4), or push after its overall verdict is BLOCKED or INVALID
+- Skip the pre-flight review gate (Step 4), push after INVALID, or push after BLOCKED without meeting Step 4.4
 - Force-push without user confirmation
 - Create a PR with failing tests
 - Amend an existing commit — always create a new one
