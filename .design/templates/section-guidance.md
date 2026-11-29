@@ -3,6 +3,14 @@
 Instructions for the AI on how to fill the design template (`design.md`).
 Read during the `/draft` phase. Not part of the final output.
 
+## Template
+
+- The design template is `enhancement-proposals/guidelines/design_template.md`,
+  declared in the OSAC `AGENTS.md`. Use it.
+- If that file is missing, stop and tell the user. Do not fall back to another
+  template: an older layout silently produces the long designs this guidance
+  exists to prevent.
+
 ## Length
 
 - Hard cap: 200 lines. Target: 150. Count every line, tables included. Only
@@ -26,6 +34,9 @@ These rules follow ASD-STE100 Simplified Technical English
 
 - At most 25 words per sentence. One claim per sentence. At most six sentences
   per paragraph.
+- A sentence that lists four or more items is a list, not a sentence. Write the
+  items as bullets. This is the other half of the 25-word rule: most long
+  sentences are lists in disguise.
 - Active voice. Say who does what: "the fulfillment controller writes X to the
   ComputeInstance", not "X is projected into the hub".
 - Use one word for one meaning, and the same word every time. Use the names the
@@ -129,6 +140,18 @@ These rules follow ASD-STE100 Simplified Technical English
 - A design without this section is incomplete for a stateful or billing-like
   system.
 
+### Failure Handling and Recovery
+
+- One table: failure, what happens, recovery, what the user sees. Include
+  only failures that change behavior, lose data or need an operator.
+- A missing failure table on a design that touches stored state or money is
+  a gap.
+
+### Observability
+
+- The metrics, events and log fields an operator needs, with when each
+  matters. One line when the existing monitoring covers it.
+
 ### Security
 
 - The security rules: input validation, authorization changes, data
@@ -179,6 +202,15 @@ These rules follow ASD-STE100 Simplified Technical English
   Search for "atomic", "duplicate", "idempotent" and "isolation".
 - Read only the headings and the first sentence of each paragraph or bullet.
   They must tell the whole design.
+- **Account for every in-scope PRD item.** Walk the PRD's in-scope list and
+  confirm each item appears in a section or in "Not in this design" with a
+  reason. A silently dropped requirement is the most common gap in a short
+  design.
+- **Verify every existing fact against the source tree.** Status codes, schema
+  and table names, field names, service and component names, CLI forms,
+  migration numbers. If the tree does not show it, write it as "Open: ..."
+  rather than stating it. This applies to what exists today. A name the design
+  proposes to add is a proposal, and says so.
 
 ## Applying review feedback
 
