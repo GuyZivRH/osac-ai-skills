@@ -161,10 +161,20 @@ These apply across all sections:
   environments, or situations this increment includes. Add a bullet only
   when it changes what a reader would understand from the User Stories.
   One clear boundary is enough; do not create a bullet per story or target
-  a particular number of bullets.
+  a particular number of bullets. Stop after stating who, which resources or
+  use cases, and under what conditions. Do not append lifecycle, status,
+  cleanup, or failure behavior to a boundary paragraph; shortening a
+  requirements list into prose still duplicates User Stories.
 - "Tenants can create persistent volumes on CaaS clusters" repeats a user
   story and adds no boundary. "Storage is available on both new and
   pre-existing clusters after upgrade" clarifies which clusters are covered.
+- When revising an existing scope list, rebuild it from coverage decisions;
+  do not keep its topic headings as one bullet each. For DNS naming, a
+  boundary is "provider-enabled names for new and existing OSAC-managed VMs
+  on supported tenant networks in a provider-managed private zone."
+  Publication status, cleanup, and resolver behavior do not become separate
+  scope bullets just because the source gives them headings. Decide whether
+  independently deliverable ExternalIP naming belongs in this increment.
 - Use cross-cutting dimensions only when the Jira issue plausibly touches
   them (per `osac-dimensions.md`'s triage rule). Include a dimension here
   only if it changes coverage, not to demonstrate checklist completion.
