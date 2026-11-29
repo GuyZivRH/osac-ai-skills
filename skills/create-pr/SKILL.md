@@ -201,17 +201,18 @@ and `REVIEWED_HEAD`.
 > `env -u GIT_ATTR_SOURCE GIT_INDEX_FILE="$REVIEW_TMP/index" git --no-replace-objects -C "$REVIEW_TMP" --git-dir="$REVIEW_GIT_DIR" --work-tree="$REVIEW_TMP"`
 >
 > Run `diff --no-ext-diff --no-textconv "$REVIEW_BASE" "$REVIEWED_HEAD" --`
-> (add `--name-only` for paths). Discover paths with
-> `ls-tree -r --name-only "$REVIEWED_HEAD"`, search with
-> `grep -n -e "$pattern" "$REVIEWED_HEAD" --`, and read with
-> `cat-file blob "$REVIEWED_HEAD:$path"`. Apply this to source, surrounding
-> code, test guides, and component AGENTS.md. Use the same pinned base for
-> old-side reads. Check file modes with `ls-tree` and use repo-relative
-> paths. Never follow symlinks or submodules or fall back to
-> live, staged, or untracked files. Read the resolved reviewer skill and
-> its bundled guidance separately. Grep exit 1 means no matches. Confirm
-> optional absence with `ls-tree`. Return the solo `INVALID` row for scope
-> failures, required read failures, or inability to use this override.
+> (add `--name-only` for changed paths). Discover paths with
+> `ls-tree -r --name-only "$REVIEWED_HEAD"`. Search with
+> `grep -n -e "$pattern" "$REVIEWED_HEAD" --` (exit 1 means no match).
+> Read repo-relative paths, including guides and AGENTS.md, with
+> `cat-file blob "$REVIEWED_HEAD:$path"`. Read old sides at `$REVIEW_BASE`.
+>
+> For `diff --name-only` paths with relevant content changes but no usable
+> hunks, compare pinned regular blobs on present sides. Check modes and
+> confirm optional or addition/deletion absence with `ls-tree`. Never follow
+> symlinks or submodules or read live, staged, or untracked files. Read
+> reviewer skills and bundled guidance separately. Return solo `INVALID`
+> if scope, the override, or a required read or comparison fails.
 
 Spawn **one background Agent subagent per enabled reviewer in the same
 message**, each with its own substituted prompt and override. Lack of
