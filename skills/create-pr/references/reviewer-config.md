@@ -116,10 +116,12 @@ trying to pattern-match around one — this is why both checks above state
 "rejected outright if it contains a newline anywhere" as a condition
 distinct from the character-class pattern itself.
 
-Check 16 keeps the category labels distinct across all enabled reviewers
-for both consumers of this contract. The `create-pr` aggregate also
-records the configured reviewer name and assigns a finding ID after
-validating every reviewer result.
+Check 16 covers `category`'s uniqueness the way check 7 already covers
+`name`'s. `category`, not `name`, is what the Step 4.2 aggregated report
+actually displays per finding, so two enabled reviewers sharing a
+`category` value would make findings from two different underlying skills
+indistinguishable in that report, even though every other check (including
+check 7's `name` uniqueness) passes.
 
 Both charset patterns are deliberately narrow:
 real `category` values are short labels like `Performance`/`Security`/
@@ -280,12 +282,9 @@ the preamble is, while a preamble that names a finding the table *does*
 correctly report, or that merely reasons about severity in the abstract,
 still discards cleanly no matter how long it is.
 
-**Reviewers never self-report PASS or BLOCKED.** The calling skill
-computes the original verdict from severity labels. A reviewer's `NONE`
-row is its contribution toward an eventual PASS. Developer decisions
-are recorded after aggregation by `create-pr` alone, as described in
-[Finding dispositions](finding-dispositions.md). `pre-pr-review`
-reports the original verdict and stops.
+**Reviewers never self-report PASS or BLOCKED.** `create-pr` alone computes
+PASS/BLOCKED from severity labels; a reviewer's `NONE` row is its
+contribution toward an eventual PASS.
 
 **Redact sensitive content before displaying any finding, regardless of
 verdict.** This applies everywhere a reviewer's text reaches the report: a
@@ -299,11 +298,7 @@ clean parse is not a guarantee the cell content is safe to echo. If any
 cell or raw text looks like it contains one of these, redact it (mask
 everything after a short recognizable prefix) before displaying it, the
 same way `security-review`'s own Output section asks it not to quote a
-live credential in full in the first place. In the `create-pr` workflow,
-withhold sensitive values and nonpublic vulnerability details in all
-reports, including when reporting a disposition. Review outgoing commits
-and public material separately under
-[Publication safety](finding-dispositions.md#publication-safety).
+live credential in full in the first place.
 
 **Anything not matching this shape is unparseable** — including a timeout,
 an unbounded-wait harness, a bare `"no findings"` string, a `NONE` or
@@ -340,11 +335,6 @@ describing a native response format, such as `ponytail-review`'s
 `## Scoring`). **`create-pr` Step 4 does not call `review-gate`.**
 
 ## Mandatory Reviewers
-
-`create-pr` Step 4.1 requires the same enabled, mandatory
-`security-review` entry and canonical skill path as the independent CI
-check. It applies this check before reviewer fan-out. The shared
-validation checklist has the protections described below.
 
 `mandatory: true` makes `enabled: false` on that same entry a validation
 error (check 9). It does **not** protect against: removing/flipping
