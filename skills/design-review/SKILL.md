@@ -10,7 +10,7 @@ description: |
   "is this design ready", "review PR on enhancement-proposals", or references a PR
   on osac-project/enhancement-proposals.
 metadata:
-  version: "0.4.0"
+  version: "0.4.6"
 ---
 
 # OSAC Design Document Reviewer
@@ -18,8 +18,9 @@ metadata:
 ## Overview
 
 This skill reviews a design document against the OSAC design template at
-`enhancement-proposals/guidelines/design_template.md` and author guide at
-`enhancement-proposals/guidelines/design_guide.md`, architectural conventions, and patterns learned from past reviewer feedback.
+`.design/templates/design.md`, with its rules in
+`.design/templates/section-guidance.md`. For a design merged before the lean
+layout, review it against the structure it was written with.
 Design documents describe HOW — architecture, APIs, implementation. User stories
 and persona coverage belong in the PRD (`prd.md`), not the design.
 It uses calibrated 0-2 scoring across 4 dimensions with hard pass/fail
@@ -80,7 +81,7 @@ all 4 dimensions.
 
 - YAML frontmatter: title, authors, creation-date, last-updated, tracking-link (full URL), prd (relative path to PRD)
 - These required sections apply to designs drafted in the simplified format. For a design that predates it, score the structure it was written with and do not flag missing simplified-format sections
-- Required sections, in order: Today and with this design, How it works, Definitions, one section per step, Guard Rails, Security, Where the code goes, API (one numbered entry per affected interface first), Alternatives, Not in this design
+- Required sections, in order: Today and with this design, How it works, Definitions, one section per step, Guard Rails, Failure Handling and Recovery, Observability, Security, Where the code goes, API (one numbered entry per affected interface first), Alternatives, Not in this design
 - Test Plan is not a design section: the detailed test plan is published as `testplan.md` and reviewed separately
 - Conditionally required: UX Alignment, when the design changes the UI, or a matching `@temp-api` file exists in `osac-ux/libs/ui-components/src/api/v1/`
 - PRD reference: the `prd:` frontmatter field or an explicit link to `prd.md` must be present — user stories and persona coverage belong in the PRD, not the design
@@ -132,17 +133,21 @@ Check:
 - [ ] Workflow covers all lifecycle operations (create, get, list, update, delete)
 - [ ] Error handling and failure modes described
 - [ ] For a stateful or billing-like design, Guard Rails states the invariants: atomic writes, duplicate prevention, ordering, isolation, and crash/restart/restore/failure behavior. Missing Guard Rails on such a design is a gap
+- [ ] Failure handling is covered: the failures that change behavior, lose data or need an operator. For a legacy design, assess this wherever it appears
+- [ ] Observability is covered: the metrics, events or log fields an operator needs, or a statement that existing monitoring suffices. For a legacy design, assess this wherever it appears
 - [ ] Risks are specific technical risks with concrete mitigations
 - [ ] Trade-offs against the chosen approach appear in Risks or Alternatives (the simplified template has no Drawbacks section)
 
 Length and plain language, for a design in the simplified format (scored with this criterion):
 - [ ] At most 200 content lines, tables included (YAML frontmatter, Mermaid diagrams and code blocks excluded)
 - [ ] At most 2,000 words, tables included
-- [ ] No sentence over 25 words
+- [ ] No sentence over 25 words. An enumeration of four or more items counts as a list, and a list written as a sentence is a gap
 - [ ] No semicolon chains or "unless" clauses
 - [ ] No inline source markers (`[PRD: ...]`, `[Locked: D{N}]`, `[Research: §...]`)
 - [ ] N/A sections are one line
 - [ ] No repetition across sections
+- [ ] Every in-scope PRD item appears in a section or in "Not in this design". A silently dropped requirement is a gap
+- [ ] Status codes, schema, field and component names match the source tree. A stated rule the code contradicts is a gap, and an unverified claim marked `Open` is acceptable
 
 A simplified-format design over 200 content lines cannot score 2 on this criterion.
 
