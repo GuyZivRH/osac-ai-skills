@@ -86,10 +86,6 @@ rounds of line-level review discards work that was competently done.
 - R=2 (increment sizing, baseline exists): The same baseline, a PRD scoping upgrade history alone — a Tenant User can see which version transitions occurred and their outcomes. Valuable the day it ships, and it does not depend on the divergence or EOL work landing first.
 - Important finding, not a Right-Sized score change (compensating mechanism): `OSAC-1415`'s "brief cancellation window during which the upgrade remains pending" exists because the PRD's own Assumptions record that OpenShift cannot cancel a running upgrade. The PRD invents a pending state to make cancellation possible rather than deferring cancellation along with the constraint — new user-facing surface in a domain with no working baseline yet.
 
-The [overloaded](scope-overloaded.md) and
-[boundary-only](scope-boundary.md) PRD fixtures hold the full
-before/after pair for the review eval.
-
 ## 5. Testability — Verifiable requirements?
 
 - T=0: "The controller reconciles within 30 seconds" and "The finalizer is removed after cleanup completes" — not observable by users.
