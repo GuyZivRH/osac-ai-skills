@@ -10,7 +10,7 @@ description: |
   "is this PRD ready", "review the requirements doc", or references a PRD
   file or PR.
 metadata:
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 # OSAC PRD Reviewer
@@ -214,12 +214,8 @@ See [calibration-examples.md § 3](references/calibration-examples.md#3-user-fac
 
 #### 4. Right-Sized — Focused and economical scope? (0-2)
 
-Is the PRD scoped to a coherent set of capabilities, and does it treat
-that scope economically? This criterion has three equally-weighted failure
-modes — bundling unrelated work, padding a single coherent capability with
-more content than it needs, and collapsing several increments of one
-capability into a single PRD. Any one caps the score; a PRD is not
-"right-sized" just because it avoids the other two.
+Is the PRD focused and economical? Bundling unrelated work, padding one
+capability, or combining several increments each caps the score.
 
 **Bundling:** When multiple capabilities are present, test independence:
 could each ship on its own and provide value? Capabilities that cannot
@@ -230,6 +226,11 @@ stories they span.
 point across sections, includes content the template doesn't call for, or
 states specifics with no traceable source. Long PRDs don't get read —
 there are no awards for a long PRD.
+
+In Scope defines coverage, not a second requirements list. Flag copied
+stories or behavior lists here, even when user-visible; recommend moving,
+removing, or deferring specifics. One clear boundary suffices. Apply the
+User-Facing Focus design-leakage test here too.
 
 **Increment sizing:** Every PRD builds on a baseline — what a persona can
 already do end to end in this capability domain. Take it from the PRD's

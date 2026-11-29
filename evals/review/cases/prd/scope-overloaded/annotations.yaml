@@ -1,0 +1,8 @@
+expected_verdict: PASS
+rubric_version: "2026-11"
+expected_scores:
+  "WHAT (clear need)": 2
+  "WHY (justification)": 2
+  "User-Facing Focus": 1
+  "Right-Sized": 1
+  "Testability": 2
