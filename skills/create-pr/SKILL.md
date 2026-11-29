@@ -166,8 +166,7 @@ This is a warning — proceeding with PR creation.
 ## Step 4: Pre-Flight Review Gate
 
 Run the configured reviewers in parallel after validation and coverage,
-on the clean, committed branch. Each diffs from
-`$(git merge-base {base} HEAD)` in `$REPO_DIR`. Read the
+on the clean, committed branch. Read the
 [reviewer config](references/reviewer-config.md) before Step 4.1.
 
 ### 4.1: Validate Config and Launch Reviewers in Parallel
@@ -179,30 +178,38 @@ the [mandatory Security entry](references/reviewer-config.md#mandatory-reviewers
 **A checklist failure stops here with verdict `INVALID`** — no agent
 spawned, no push. Name the failed check and entry.
 
-Before fan-out, record the branch, full HEAD SHA (`$REVIEWED_HEAD`), and
-merge bases for `main` and each enabled reviewer for the dismissal path.
-For each enabled reviewer, substitute `{skill}` (resolved under
-`$OSAC_AI_SKILLS_DIR`), `{base}` (default `main`), `{category}`, and
-`{repo_dir}` (`$REPO_DIR`) into `prompt_template`.
+Before fan-out, record the branch and resolve HEAD to the full commit SHA
+`$REVIEWED_HEAD`. Resolve each enabled reviewer's configured base (default
+`main`) to a full commit and compute its merge-base with `$REVIEWED_HEAD`.
+Also record the `main` merge-base for Step 4.4. Use `git --no-replace-objects`
+for these commands. Stop with `INVALID` on any scope failure.
 
-Spawn **one separate background Agent subagent per enabled reviewer, all
-in the same message** — one agent per reviewer, substituted prompt as its
-`prompt`, never shared. If this harness cannot fan out multiple concurrent
-background agents from one call, stop with overall verdict `INVALID`,
-naming that limitation — never a silent sequential fallback.
+Substitute `{skill}` (resolved under `$OSAC_AI_SKILLS_DIR`), `{base}`
+(the captured merge-base), `{category}`, and `{repo_dir}` into
+`prompt_template`. Append the following scope override with literal values
+for `REPO_DIR`, `REVIEW_BASE` (that reviewer's merge-base), and `REVIEWED_HEAD`:
 
-```text
-Agent tool calls (all enabled reviewers, same message):
-  For each enabled reviewer:
-    subagent_type: not specified (use <reviewer.skill>, resolved via $OSAC_AI_SKILLS_DIR)
-    prompt: <prompt_template with {skill}, {base}, {category}, {repo_dir}
-             substituted for this reviewer>
-```
+> This override replaces the skill's scope and file access instructions.
+> Use `git --no-replace-objects -C "$REPO_DIR" --attr-source="$REVIEWED_HEAD"`
+> for all repository access. Run `diff --no-ext-diff --no-textconv "$REVIEW_BASE" "$REVIEWED_HEAD" --`
+> (add `--name-only` for paths). Discover paths with
+> `ls-tree -r --name-only "$REVIEWED_HEAD"`, search with
+> `grep -n -e "$pattern" "$REVIEWED_HEAD" --`, and read with
+> `cat-file blob "$REVIEWED_HEAD:$path"`. Apply this to source, surrounding
+> code, test guides, and component AGENTS.md. Use the same pinned base for
+> old-side reads. Check file modes with `ls-tree` and use repo-relative
+> paths. Never follow symlinks or submodules or fall back to
+> live, staged, or untracked files. Read the resolved reviewer skill and
+> its bundled guidance separately. An optional file absent from the
+> commit is absent for review. Return the contract's solo `INVALID` row
+> if the pinned scope or required reads cannot be honored.
 
-Wait for all reviewers, using a wall-clock timeout where available.
-A reviewer taking longer than 10 minutes or a harness that cannot bound
-the wait makes the verdict `INVALID`. A duration reported after completion
-cannot bound the wait.
+Spawn **one background Agent subagent per enabled reviewer in the same
+message**, each with its own substituted prompt and override. Lack of
+parallel fan-out makes the verdict `INVALID`.
+
+Wait for all reviewers. A wait exceeding 10 minutes or a harness that
+cannot bound it is `INVALID`. A post-completion duration is insufficient.
 
 ### 4.2: Validate Outputs and Aggregate Results
 
@@ -211,7 +218,7 @@ from all reports, including raw reviewer output.
 
 For each reviewer, apply the [Output Contract](references/reviewer-config.md#output-contract),
 including its normalization and verdict rules. A timeout, missing or
-empty output, or a nonconforming response is `INVALID`.
+empty output, a scope violation, or a nonconforming response is `INVALID`.
 
 **If any spawned reviewer's result is `INVALID`, the overall gate verdict
 is `INVALID`** — name the reviewer(s) and stop. **Show every spawned
@@ -228,14 +235,9 @@ findings) into a single aggregated table, redacting per
 ```markdown
 | Severity | File:Line | Category | Issue | Suggestion |
 |----------|-----------|----------|-------|------------|
-| ... | ... | Performance | ... | ... |
-| ... | ... | Security | ... | ... |
-| ... | ... | Ponytail | ... | ... |
 ```
 
-"Category" uses each reviewer's config `category` — the example above shows
-three rows because three reviewers are currently enabled; it grows or
-shrinks with the config, not with this example.
+Use the configured reviewer category for each row.
 
 ### 4.3: Determine Overall Verdict
 
