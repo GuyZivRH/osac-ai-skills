@@ -58,11 +58,14 @@ grep -n "##\[error\]" job-<job-id>.log
 # the saved file
 ```
 
-If the log API reports the run is still in progress, fetch the failing
-job's log directly:
+If `gh run view` fails (e.g., the run is still in progress, which leaves
+the redirected file empty), fetch the failing job's log directly into
+the same file and search it there:
 
 ```bash
-gh api repos/<org>/<repo>/actions/jobs/<job-id>/logs --allow-escape-sequences
+gh api repos/<org>/<repo>/actions/jobs/<job-id>/logs \
+  --allow-escape-sequences > job-<job-id>.log
+grep -n "##\[error\]" job-<job-id>.log
 ```
 
 ## Step 2: Classify each failure
