@@ -47,8 +47,15 @@ For each failed run, identify:
 - The branch and whether it's a PR
 - The error message from the job log
 
+Save the full job log and search it — a test diagnostic can appear many
+lines before the `##[error]` marker, so a small context window around
+the grep match discards the evidence:
+
 ```bash
-gh run view --repo <repo> --job <job-id> --log | grep -B5 "##\[error\]"
+gh run view --repo <repo> --job <job-id> --log > job-<job-id>.log
+grep -n "##\[error\]" job-<job-id>.log
+# then read the surrounding context (and the whole log if needed) from
+# the saved file
 ```
 
 If the log API reports the run is still in progress, fetch the failing
