@@ -68,9 +68,10 @@ gh api repos/<org>/<repo>/actions/jobs/<job-id>/logs \
 grep -n "##\[error\]" job-<job-id>.log
 ```
 
-`--allow-escape-sequences` requires `gh` 2.97 or newer — on older
-versions `gh api` refuses job-log output entirely rather than printing
-it, so upgrade `gh` instead of dropping the flag.
+`--allow-escape-sequences` exists from `gh` 2.97. On `gh` 2.96 the flag
+is unknown, but the escape-sequence guard it works around does not
+exist there either — omit the flag on 2.96. On versions that refuse the
+output, upgrade `gh`.
 
 ## Step 2: Classify each failure
 
