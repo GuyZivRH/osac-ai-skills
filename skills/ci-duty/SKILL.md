@@ -19,17 +19,24 @@ log and handoff. You do NOT fix bugs — that belongs to the owning team.
 
 ## Step 1: Survey failed runs
 
-Query the GitHub Actions API for all failed workflow runs in the last 24
-hours:
+Query the GitHub Actions API for all failed and cancelled workflow runs
+in the last 24 hours:
 
 ```bash
-gh run list --repo osac-project/osac \
+gh run list --repo <repo> \
   --created ">$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M)" \
   --limit 100 --json databaseId,workflowName,conclusion,createdAt,headBranch \
-  --jq '.[] | select(.conclusion == "failure")'
+  --jq '.[] | select(.conclusion == "failure" or .conclusion == "cancelled")'
 ```
 
-Also check `osac-project/osac-test-infra` for infrastructure failures.
+Run this for both `osac-project/osac` and `osac-project/osac-test-infra`
+(carry each run's repository with it through every later step — log
+retrieval, artifact download, and reruns all fail against the wrong
+repo).
+
+The limit applies before the failure filter: if the result count equals
+the limit, the window is truncated — re-run with a higher `--limit` or
+narrow the window until the result count drops below it.
 
 For runs with `cancelled` conclusion, check for failing jobs inside them
 (the run may have been superseded but the job failure is still relevant).
@@ -41,14 +48,14 @@ For each failed run, identify:
 - The error message from the job log
 
 ```bash
-gh run view --repo osac-project/osac --job <job-id> --log | grep -B5 "##\[error\]"
+gh run view --repo <repo> --job <job-id> --log | grep -B5 "##\[error\]"
 ```
 
 If the log API reports the run is still in progress, fetch the failing
 job's log directly:
 
 ```bash
-gh api repos/osac-project/osac/actions/jobs/<job-id>/logs --allow-escape-sequences
+gh api repos/<org>/<repo>/actions/jobs/<job-id>/logs --allow-escape-sequences
 ```
 
 ## Step 2: Classify each failure
@@ -76,8 +83,9 @@ The failure matches an existing tracking item.
   new issue if one already exists.
 
 ```bash
-# Search GitHub issues in osac-test-infra
+# Search GitHub issues in both repositories
 gh search issues --repo osac-project/osac-test-infra "<error signature>"
+gh search issues --repo osac-project/osac "<error signature>"
 
 # Search Jira (explicit project clause: jira-cli's auto-prepend can
 # resolve to an empty project, which fails the query)
@@ -91,9 +99,11 @@ Transient network, runner, or setup failure.
 - Indicators: `curl: (35) TLS connect error`, `command not found` during
   setup, Kind cluster creation failures, timeouts during image pulls, or
   artifact-download auth errors such as `618 jwt:expired`.
-- Action: note it in the duty log. Re-run the failed jobs (`gh run rerun
-  <run-id> --failed`) if the run is important; do not re-run a run that a
-  newer push has already superseded.
+- Action: note it in the duty log. If the run is important and no newer
+  push has superseded it, ask the user for approval, then re-run the
+  failed jobs: `gh run rerun <run-id> --repo <repo> --failed`. Re-running
+  changes GitHub Actions state, so it needs the same explicit approval
+  as any other write.
 
 ### New issue
 
@@ -105,10 +115,10 @@ No existing tracking, not a flake, not PR-own.
 
 For new issues or unclear classifications:
 
-1. Download the run's artifacts (if any):
+1. Download the run's artifacts (if any), from the run's own repository:
 
 ```bash
-gh run download <run-id> --repo osac-project/osac --name <artifact-name>
+gh run download <run-id> --repo <repo> --name <artifact-name>
 ```
 
 2. Navigate the gathered log structure:
@@ -146,10 +156,12 @@ e2e/failures/<test-name>/
 
 ### Update existing tracking
 
-Post occurrence comments on GitHub issues:
+Post occurrence comments on GitHub issues. Posting a comment is a write,
+so it follows the approval rule: draft the one-line comment, show it to
+the user with the issue link, and post only after approval:
 
 ```bash
-gh issue comment <issue-number> --repo osac-project/osac-test-infra \
+gh issue comment <issue-number> --repo <repo> \
   --body "New occurrence: <run-link> — <one-line summary>"
 ```
 
@@ -212,7 +224,8 @@ Generate a Slack-ready handoff message:
 ## Rules
 
 1. **Read-only by default** — no cluster changes, no code fixes, no
-   ticket creation without explicit user approval.
+   issue comments, no ticket creation, no CI re-runs without explicit
+   user approval.
 2. **Verify before attributing** — check code citations; check whether a
    "regression" predates the commit it's blamed on.
 3. **Cross-reference** — a single root cause can produce many failed
