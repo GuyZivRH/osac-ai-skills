@@ -68,6 +68,10 @@ gh api repos/<org>/<repo>/actions/jobs/<job-id>/logs \
 grep -n "##\[error\]" job-<job-id>.log
 ```
 
+`--allow-escape-sequences` requires `gh` 2.97 or newer — on older
+versions `gh api` refuses job-log output entirely rather than printing
+it, so upgrade `gh` instead of dropping the flag.
+
 ## Step 2: Classify each failure
 
 Group failures by root cause — one underlying issue can produce many red
