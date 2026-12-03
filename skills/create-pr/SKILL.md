@@ -2,7 +2,7 @@
 name: create-pr
 description: Create a PR on an OSAC component repo (including the osac mono-repo, which may need per-component validation for multiple touched components in one pass) using the fork-based workflow. Runs repo-specific validation (build, test, lint), pushes to the developer's push remote, and opens a PR against the upstream repo with proper title format. Use when the user says 'create PR', 'open PR', 'submit for review', 'push and create PR', or when finishing a feature branch.
 metadata:
-  version: "0.3.0"
+  version: "0.3.1"
 ---
 
 # Create PR
@@ -395,6 +395,8 @@ If PRs in genuinely separate repos exist (e.g. `osac` + `osac-test-infra` — no
 just multiple components within `osac`, which is one PR), remind: "Link
 related PRs in the description (e.g., 'Depends on osac-project/osac#123')."
 
+Backports: `/cherry-pick release-<N>` after merge — see [backports.md](references/backports.md).
+
 ## Quick Reference
 
 | Step | What | Gate |
@@ -417,8 +419,6 @@ Run `"${OSAC_AI_SKILLS_DIR}/tools/resolve-remotes.sh" --print` to see detected r
 ```bash
 git remote add <name> git@github.com:<your-username>/<repo>.git
 ```
-
-The name can be anything (`fork`, `myfork`, your username) — `resolve-remotes.sh` detects it by URL, not by name.
 
 ### `gh pr create` fails with "not authenticated"
 
