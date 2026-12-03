@@ -25,3 +25,7 @@ eval "$_resolve_out"
 This sets `$UPSTREAM_REMOTE` (the osac-project remote) and `$PUSH_REMOTE`
 (developer's push target). Run `"${OSAC_AI_SKILLS_DIR}/tools/resolve-remotes.sh" --print`
 to see current detection.
+
+The remote name can be anything (`fork`, `myfork`, your username) —
+`resolve-remotes.sh` detects candidates by URL. If several remotes match, it
+prefers one named `fork` and warns; pass `--push-remote NAME` to choose.
