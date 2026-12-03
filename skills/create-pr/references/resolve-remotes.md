@@ -27,4 +27,5 @@ This sets `$UPSTREAM_REMOTE` (the osac-project remote) and `$PUSH_REMOTE`
 to see current detection.
 
 The remote name can be anything (`fork`, `myfork`, your username) —
-`resolve-remotes.sh` detects it by URL, not by name.
+`resolve-remotes.sh` detects candidates by URL. If several remotes match, it
+prefers one named `fork` and warns; pass `--push-remote NAME` to choose.
