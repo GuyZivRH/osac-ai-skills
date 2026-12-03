@@ -8,7 +8,7 @@ description: >
   says "CI duty", "check failed runs", "triage failures", or "generate
   handoff".
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # CI Duty
@@ -26,7 +26,7 @@ in the last 24 hours:
 gh run list --repo <repo> \
   --created ">$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M)" \
   --limit 100 --json databaseId,workflowName,conclusion,createdAt,headBranch \
-  --jq '.[] | select(.conclusion == "failure" or .conclusion == "cancelled")'
+  --jq '{fetched: length, runs: [.[] | select(.conclusion == "failure" or .conclusion == "cancelled")]}'
 ```
 
 Run this for both `osac-project/osac` and `osac-project/osac-test-infra`
@@ -34,9 +34,12 @@ Run this for both `osac-project/osac` and `osac-project/osac-test-infra`
 retrieval, artifact download, and reruns all fail against the wrong
 repo).
 
-The limit applies before the failure filter: if the result count equals
-the limit, the window is truncated — re-run with a higher `--limit` or
-narrow the window until the result count drops below it.
+The limit caps what GitHub returns before any filtering, so check
+`fetched` — not the length of `runs`: when `fetched` equals the limit,
+the window is truncated and older failures are invisible. Narrow the
+window into separate queries that together cover the full 24 hours
+(e.g. two 12-hour windows) and repeat until `fetched` drops below the
+limit in each.
 
 For runs with `cancelled` conclusion, check for failing jobs inside them
 (the run may have been superseded but the job failure is still relevant).
