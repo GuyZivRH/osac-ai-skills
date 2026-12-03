@@ -8,7 +8,7 @@ description: >
   says "CI duty", "check failed runs", "triage failures", or "generate
   handoff".
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # CI Duty
@@ -24,7 +24,7 @@ in the last 24 hours:
 
 ```bash
 gh run list --repo <repo> \
-  --created ">$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M)" \
+  --created ">$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M || date -u -v-24H +%Y-%m-%dT%H:%M)" \
   --limit 100 --json databaseId,workflowName,conclusion,createdAt,headBranch \
   --jq '{fetched: length, runs: [.[] | select(.conclusion == "failure" or .conclusion == "cancelled")]}'
 ```
@@ -49,6 +49,13 @@ For each failed run, identify:
 - The failing job(s) and step(s)
 - The branch and whether it's a PR
 - The error message from the job log
+
+Discover the failing job IDs first — the log commands below need one:
+
+```bash
+gh run view --repo <repo> <run-id> --json jobs \
+  --jq '.jobs[] | select(.conclusion == "failure") | {name, databaseId}'
+```
 
 Save the full job log and search it — a test diagnostic can appear many
 lines before the `##[error]` marker, so a small context window around
@@ -97,8 +104,9 @@ The failure matches an existing tracking item.
 
 - Check: search osac-test-infra GitHub issues and Jira for the error
   signature or test name.
-- Action: post an occurrence comment with the run link. Do NOT open a
-  new issue if one already exists.
+- Action: draft an occurrence comment with the run link and post it
+  through Step 4 after the user approves. Do NOT open a new issue if
+  one already exists.
 
 ```bash
 # Search GitHub issues in both repositories
@@ -139,30 +147,39 @@ For new issues or unclear classifications:
 gh run download <run-id> --repo <repo> --name <artifact-name>
 ```
 
-2. Navigate the gathered log structure:
+2. Navigate the gathered log structure (written by
+   `gather-osac-logs.sh` — one flat directory per namespace, one file
+   per resource type, one log file per pod container):
 
 ```text
 osac-logs/
 ├── <namespace>/
-│   ├── pods/<pod-name>/<container>.log
+│   ├── pods.txt                  # oc get pods -o wide
+│   ├── pods-describe.txt         # oc describe pods
 │   ├── events.txt
-│   ├── resources.txt
-│   └── deployments.txt
-├── keycloak/
-├── ansible-aap/
-└── ...
+│   ├── deployments.txt
+│   ├── jobs.txt
+│   ├── statefulsets.txt
+│   └── pod-<pod>-<container>.log
+│       pod-<pod>-<container>-previous.log
+│       pod-<pod>-init-<container>.log
+└── cnv/                          # VMs, VMIs, datavolumes, PVCs
 ```
 
-3. For E2E failures, read the per-test artifact directories:
+3. For E2E failures, read the per-test snapshot directories
+   (`failure_snapshot.py` writes one directory per failure, grouped by
+   pytest worker, numbered in order):
 
 ```text
-e2e/failures/<test-name>/
-├── api-*.json          # API state snapshots
-├── caas-*.json         # CaaS resource dumps
-├── caas-*.log          # pod logs (assisted-service, operators)
-├── guest-*.json        # guest cluster events
-└── worker-console/     # serial console logs
+<artifacts>/failures/<worker>/<NN>-<test-name>/
+├── failure.json         # what failed, where, the error
+├── api-*.json           # API state snapshots per service
+├── k8s-*.json           # Kubernetes resource dumps
+├── k8s-events.json      # namespace events
+└── log-*.txt            # pod logs gathered at failure time
 ```
+
+`snapshots/` mirrors this layout for non-failure checkpoints.
 
 4. Identify the root cause and the owning team:
 
