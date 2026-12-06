@@ -10,7 +10,7 @@ description: |
   "is this design ready", "review PR on enhancement-proposals", or references a PR
   on osac-project/enhancement-proposals.
 metadata:
-  version: "0.4.6"
+  version: "0.6.0"
 ---
 
 # OSAC Design Document Reviewer
@@ -81,9 +81,8 @@ all 4 dimensions.
 
 - YAML frontmatter: title, authors, creation-date, last-updated, tracking-link (full URL), prd (relative path to PRD)
 - These required sections apply to designs drafted in the simplified format. For a design that predates it, score the structure it was written with and do not flag missing simplified-format sections
-- Required sections, in order: Today and with this design, How it works, Definitions, one section per step, Guard Rails, Failure Handling and Recovery, Observability, Security, Where the code goes, API (one numbered entry per affected interface first), Alternatives, Not in this design
+- Required sections, in order: High-Level Design (with Definitions and Guard Rails subsections), API and Access Changes, Observability, Security, Scale, Upgrade and Compatibility, Deployment, Implementation (with Failure Handling and Recovery and Gotchas subsections), Validation Strategy, Alternatives, Tech debt management, Open questions
 - Test Plan is not a design section: the detailed test plan is published as `testplan.md` and reviewed separately
-- Conditionally required: UX Alignment, when the design changes the UI, or a matching `@temp-api` file exists in `osac-ux/libs/ui-components/src/api/v1/`
 - PRD reference: the `prd:` frontmatter field or an explicit link to `prd.md` must be present — user stories and persona coverage belong in the PRD, not the design
 - Placeholder-only sections (`TBD` with no other content, or a lone `TODO:` line with no other content) count against the relevant dimension score
 - Sections that are genuinely N/A must explain why — silence is a gap
@@ -127,7 +126,7 @@ Is the implementation realistic, specific, and proportional to the scope?
 Check:
 - [ ] Implementation details are specific — names data structures, specifies error codes, defines validation rules
 - [ ] Proto schemas included for new resources (at least key fields, types, constraints)
-- [ ] API section gives one numbered entry per affected interface, so test plans can map cases to them. Padding the list to reach a count is a gap
+- [ ] API and Access Changes has one table row per affected interface, each stating the change and the permissions, or states `N/A: {reason}` and the design changes no interface. The interface name is the identifier; numbering is optional. Padding the list to reach a count is a gap. A design predating this format may map interfaces by name instead
 - [ ] No hand-waving on hard parts (e.g. vague phrases like `handle edge cases appropriately` or `implement as needed`)
 - [ ] Effort is proportional to scope
 - [ ] Workflow covers all lifecycle operations (create, get, list, update, delete)
@@ -146,7 +145,8 @@ Length and plain language, for a design in the simplified format (scored with th
 - [ ] No inline source markers (`[PRD: ...]`, `[Locked: D{N}]`, `[Research: §...]`)
 - [ ] N/A sections are one line
 - [ ] No repetition across sections
-- [ ] Every in-scope PRD item appears in a section or in "Not in this design". A silently dropped requirement is a gap
+- [ ] Open questions is empty. Each question is resolved into the design or moved to Tech debt management. An unresolved open question is a FAIL regardless of the total
+- [ ] Every in-scope PRD item appears in a section or in "Tech debt management" with a reason and a Jira key. A silently dropped requirement is a gap
 - [ ] Status codes, schema, field and component names match the source tree. A stated rule the code contradicts is a gap, and an unverified claim marked `Open` is acceptable
 
 A simplified-format design over 200 content lines cannot score 2 on this criterion.
@@ -166,9 +166,9 @@ A simplified-format design over 200 content lines cannot score 2 on this criteri
 Is the design right-sized with clear boundaries, covering relevant personas and dimensions?
 
 Check:
-- [ ] Summary is 3-5 sentences: what's added, why it's valuable, key capabilities
-- [ ] Goals are user-visible outcomes, not implementation tasks
-- [ ] Non-goals are specific about what's explicitly out of scope and why
+- [ ] Summary is 3-5 sentences: what changes and the technical approach. For a simplified-format design, no user-outcome language; a design predating that format is assessed against the guidance it was written with
+- [ ] Every in-scope PRD outcome is addressed, or deferred with a reason and a Jira key: a Tech debt management row, or the legacy "Not in this design" section. A silently dropped requirement is a gap
+- [ ] Boundaries are clear: what is out of scope is named. Non-goals live in the PRD; in the design, out-of-scope items appear as Tech debt management rows with a reason and a Jira key. A design predating this format may carry its own Non-goals section
 - [ ] No scope creep signals ("and related functionality", "all necessary changes")
 - [ ] Alternatives section includes at least one real alternative with rationale for rejection
 - [ ] Design references its PRD (`prd:` frontmatter or link to `prd.md`) and addresses relevant personas through architectural decisions
@@ -177,15 +177,15 @@ Using the loaded feature-dimensions context, also check cross-cutting dimension
 coverage — for each dimension relevant to this design, the design must address it or
 explicitly defer. Silence on a relevant dimension is a gap.
 
-- 0 = Scope unbounded, no PRD reference, vague non-goals, no alternatives, relevant dimensions ignored
-- 1 = Boundaries mostly clear, PRD referenced but some relevant dimensions not addressed, non-goals could be more specific
-- 2 = Clear boundaries, PRD referenced, specific non-goals, real alternatives, relevant dimensions addressed or deferred
+- 0 = Scope unbounded, no PRD reference, no named exclusions, no alternatives, relevant dimensions ignored
+- 1 = Boundaries mostly clear, PRD referenced but some relevant dimensions not addressed, exclusions named without reasons
+- 2 = Clear boundaries, PRD referenced, exclusions named with reasons and Jira keys, real alternatives, relevant dimensions addressed or deferred
 
 **Calibration examples:**
 
-- S=0: Design has no PRD reference, no non-goals, and says "Alternatives: none considered." Storage dimension is relevant but not mentioned.
-- S=1: Design references a PRD but non-goals say "advanced features are out of scope" without specifying which. Networking dimension acknowledged but not addressed. Cloud Provider Admin perspective not covered in workflow description.
-- S=2: Design references its PRD, non-goals explicitly exclude auto-scaling and multi-region ("deferred to v0.2, see OSAC-XXXX"), alternatives section compares two real approaches with trade-offs, and all relevant dimensions from osac-dimensions.md are addressed or explicitly deferred.
+- S=0: Design has no PRD reference, no named exclusions, and says "Alternatives: none considered." Storage dimension is relevant but not mentioned.
+- S=1: Design references a PRD but excludes only "related functionality" without naming it. Networking dimension acknowledged but not addressed. Cloud Provider Admin perspective not covered in workflow description.
+- S=2: Design references its PRD, Tech debt management excludes auto-scaling and multi-region with reasons and OSAC-XXXX keys, alternatives section compares two real approaches with trade-offs, and all relevant dimensions from osac-dimensions.md are addressed or explicitly deferred.
 
 #### 4. Testability (0-2)
 
@@ -195,21 +195,22 @@ The detailed test plan is published as `testplan.md` and reviewed separately.
 Do not require a Test Plan section in the design.
 
 Check:
-- [ ] Interfaces are numbered, or the API section states `N/A: {reason}` and the design changes no interface. For a design that predates the simplified format, an equivalent mapping by interface name is enough
+- [ ] Every affected interface appears as an API table row with its change and permissions, or the section states `N/A: {reason}` and the design changes no interface. The interface name is the identifier. A design predating this format may use an equivalent mapping by interface name
 - [ ] Lifecycle operations and state transitions are described
 - [ ] Error paths and failure behavior are described
 - [ ] Validation rules and limits are stated
 - [ ] Observable outcomes are specific enough to test
+- [ ] Validation Strategy names the scenarios that prove the Guard Rails, by test tier. "Tests will check correctness" with no scenarios is a gap
 
 - 0 = Behavior is too vague to test. No interface list or lifecycle detail.
 - 1 = Main paths are described. Error paths, limits, or interface mapping are missing.
-- 2 = Numbered interfaces (or a justified `N/A`), lifecycle, error paths, and limits are specific enough to map test cases.
+- 2 = Named interfaces (or a justified `N/A`), lifecycle, error paths, and limits are specific enough to map test cases.
 
 **Calibration examples:**
 
 - T=0: "The controller handles provisioning" with no interfaces, states, or error paths.
 - T=1: Interfaces are listed but error paths and limits are "TBD".
-- T=2: Interfaces 1-4 map to create, attach, detach, and delete. Each has error paths and limits, so test cases can reference them directly.
+- T=2: The API table covers create, attach, detach and delete. Each has error paths and limits, so test cases can reference them directly.
 
 ### Pass/Fail
 
