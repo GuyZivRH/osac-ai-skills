@@ -2,7 +2,7 @@
 name: byon-task-implementation
 description: Implements a selected OSAC Fabric Manager task in Ansible using recorded job input and a documented provider API. Use to map stored Subnet inputs, physical worker ports and leases, or routing and address allocations including standard CaaS ingress VIPs, policy rules, or attachment data to provider operations.
 metadata:
-  version: "0.5.2"
+  version: "0.5.3"
 ---
 
 # Implement provider fabric hooks
@@ -11,8 +11,10 @@ Read the relevant "Task details" and complete inputs in Appendix A of
 the target release's Fabric Manager guide
 (`docs/guides/networking/customer-fabric-manager-guide.md`).
 Confirm the provider API's concurrency, ownership, error and allocation
-semantics before writing tasks. Keep the role inside the provider
-collection and use OSAC's supplied input snapshots.
+semantics before writing tasks. Use OSAC's supplied input snapshots.
+Keep custom manager tasks in the provider's collection. For managers
+shipped with OSAC, follow the existing roles under
+`osac-aap/collections/ansible_collections/osac/templates/roles/`.
 
 - For the VMaaS hooks, key backend ownership by the immutable `osac_job_vars.resource.id`
   and record that ID. Names, CIDRs, MACs and Kubernetes UIDs can help

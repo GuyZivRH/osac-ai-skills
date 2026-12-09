@@ -2,7 +2,7 @@
 name: byon-contract
 description: Maps VMaaS and standard CaaS workflows to OSAC Fabric Manager task files, readiness gates, and teardown order. Use to plan hook coverage, assign manager responsibilities, or decide whether a documented no-op applies.
 metadata:
-  version: "0.3.0"
+  version: "0.3.1"
 ---
 
 # Identify the Fabric Manager contract
@@ -11,16 +11,16 @@ Use the target OSAC release and enabled service profiles. Read the
 Fabric Manager guide from that release, especially "The task files you
 write", "What OSAC guarantees", and the matching task entries under
 "Task details". The guide lives at
-`docs/guides/networking/customer-fabric-manager-guide.md`. If the release
-is missing, state the profile and revision assumed. This
-[reference Fabric Manager guide](https://github.com/osac-project/osac/blob/8e451fff30a4b7426057a564fb57bbd753f5a85b/docs/guides/networking/customer-fabric-manager-guide.md)
-illustrates the contract at a known revision.
+`docs/guides/networking/customer-fabric-manager-guide.md`. Use the copy
+from the target release tag. If the release is unknown, consult the
+[upstream guide](https://github.com/osac-project/osac/blob/main/docs/guides/networking/customer-fabric-manager-guide.md)
+and state the profile and revision you assumed.
 
-- Map the requested workflow to the named task files in the provider
-  collection. OSAC's generic playbook selects the role and task and
-  supplies one `osac_job_vars` payload. The provider edits its own role
-  and leaves dispatch, job templates, CR status and controller logic with
-  OSAC.
+- Map the requested workflow to the named task files in the selected
+  manager role. OSAC's generic playbook selects the role and task and
+  supplies one `osac_job_vars` payload. For a custom provider manager, edit
+  the provider's role and leave dispatch, job templates, CR status and
+  controller logic with OSAC.
 - A VirtualNetwork owns the fabric routing domain. Its Subnets own
   segments. Plan dependencies from the recorded parent snapshots and
   clean up children before a parent. For VirtualNetwork, Subnet and
@@ -53,13 +53,11 @@ illustrates the contract at a known revision.
   After the worker reports `NetworkHandoffComplete`, `query_dhcp_lease`
   records its lease separately. Fabric undoes the physical attachment
   through `delete_network_attachment` during cleanup.
-- Check the released ClusterOrder controller, profile, automatic CaaS
-  endpoint capability and provider-networking enablement before selecting
-  the legacy Fabric ingress hooks. The [pinned controller](https://github.com/osac-project/osac/blob/8e451fff30a4b7426057a564fb57bbd753f5a85b/osac-operator/internal/controller/clusterorder_networking.go#L636-L704)
-  implements them. Reserve after the parent Subnet and VirtualNetwork
-  are ready. Release after DNS, automatic ExternalIP resources, the
-  HostedCluster, and its workers are gone. In the accepted design,
-  Fulfillment owns allocation. Confirm which path the release invokes.
+- For standard CaaS with provider networking enabled, include
+  `reserve_cluster_ingress_ip` and `release_cluster_ingress_ip` as required
+  Fabric Manager tasks. Follow "The task files you write" and
+  "CaaS ClusterOrder ingress reservation" in the target release's guide
+  for the readiness and cleanup order.
 - A global ExternalIPPool is administrator-managed. Fabric handles
   `create_external_ip_pool` and `delete_external_ip_pool`. OSAC orders pool
   deletion after its ExternalIP reservations have been released.

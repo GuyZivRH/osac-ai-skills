@@ -2,15 +2,20 @@
 name: byon-package-and-register
 description: Builds, registers, and upgrades an OSAC Fabric Manager in its AAP execution environment. Use for collection installation, NetworkClass selection, runtime settings and TLS, or image rollout and rollback.
 metadata:
-  version: "0.4.2"
+  version: "0.4.3"
 ---
 
 # Package and register the manager
 
-Read "Hand over your manager" in the target release's Fabric Manager
-guide (`docs/guides/networking/customer-fabric-manager-guide.md`).
-Prepare the collection, execution-environment image definition,
-registration, settings inventory, and
+For a manager shipped with OSAC, follow the in-tree `osac.templates.*`
+role and installer-managed registration pattern in
+`osac-installer/charts/osac/templates/networking/`.
+
+For an external provider's own manager, read "Hand over your manager" in
+the target release's Fabric Manager guide
+(`docs/guides/networking/customer-fabric-manager-guide.md`). Follow the
+steps below to prepare the collection, execution-environment image
+definition, registration, settings inventory, and
 [Manager Design](references/manager-handoff.md) for the Cloud Infrastructure Admin.
 
 1. Build the provider's collection and install it into the
