@@ -2,7 +2,7 @@
 name: byon-task-implementation
 description: Implements a selected OSAC Fabric Manager task in Ansible using recorded job input and a documented provider API. Use to map stored Subnet inputs, physical worker ports and leases, or routing and address allocations including standard CaaS ingress VIPs, policy rules, or attachment data to provider operations.
 metadata:
-  version: "0.5.1"
+  version: "0.5.2"
 ---
 
 # Implement provider fabric hooks

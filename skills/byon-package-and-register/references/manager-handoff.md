@@ -1,6 +1,9 @@
 # Manager Design handoff
 
-Publish a short design alongside the role. Include:
+Publish a short design with generic prerequisites alongside the role. Share
+deployment-specific network ranges, permission details, and secret-store
+locators through an access-controlled handoff to the Cloud Infrastructure
+Admin. Cover the following in the appropriate document:
 
 - Network types, supported profiles, documented no-ops and implementation
   limits.

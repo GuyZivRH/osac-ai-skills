@@ -15,18 +15,12 @@ complete job inputs.
 
 ## Physical worker ports and DHCP
 
-- Branch on `network_attachment.interface.type`. For `physical`, locate
-  the selected host port using the stored `target.host_name`,
-  `network_attachment.interface.name` and `network_attachment.interface.mac_address`.
-  Apply repairs Fabric DHCP over `ipam.physical_ipv4_cidrs` before moving
-  that port to the Subnet. Keep the overlay and physical allocation paths
+- Repair Fabric DHCP over `ipam.physical_ipv4_cidrs` before moving the
+  selected physical port to the Subnet. Keep the overlay and physical allocation paths
   isolated. Verify that fabric DHCP offers cannot leak to overlay VMs
   before sharing a segment.
-- After OSAC signals `NetworkHandoffComplete`, `query_dhcp_lease` performs
-  a read-only lookup for the requested MAC on the recorded Subnet or
-  L2 segment. Check the canonical IPv4
-  against the physical ranges and exclude the parent Subnet's network,
-  broadcast and gateway. Report a missing or ambiguous lease as retryable.
+- OSAC dispatches `query_dhcp_lease` after `NetworkHandoffComplete`.
+  Its result records the lease separately from attachment readiness.
 - Delete reverses the selected port's attachment using the original input,
   including restoration to the provisioning network where the manager
   moved it from one. Keep shared Subnet DHCP enabled. Make cleanup safe
@@ -37,10 +31,8 @@ complete job inputs.
 
 ## Traffic and policy
 
-- DNAT covers all ports and protocols and takes the recorded routing
-  domain along with the destination address. Route a CaaS API destination
-  tagged `provider_management` in the provider management domain. Tenant
-  destinations use their recorded VirtualNetwork and Subnet.
+- DNAT covers all ports and protocols. Preserve the routing-domain
+  scope even when the same IPv4 address appears in several domains.
 - Preserve the outside client's source on inbound DNAT. Traffic arriving
   from a VirtualNetwork through its NATGateway, including hairpin traffic,
   retains the NATGateway source as seen by the target. Replies follow the

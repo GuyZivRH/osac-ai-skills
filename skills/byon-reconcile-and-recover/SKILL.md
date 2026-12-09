@@ -2,7 +2,7 @@
 name: byon-reconcile-and-recover
 description: Makes OSAC Fabric Manager operations converge across replays, asynchronous acceptance, concurrent jobs, and cancellation. Use to repair partial provider state or ensure cleanup survives in-flight writes.
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
 ---
 
 # Reconcile Fabric Manager state
@@ -54,16 +54,16 @@ reported success.
   fresh delete.
   Admit the provider's documented pending and retired response statuses
   to the Ansible HTTP task for explicit classification. When the provider
-  confirms retirement, publish a final `osac_error` in a successful
-  `set_stats` task, then fail separately. A bare HTTP task failure loses
-  the typed outcome.
+  confirms retirement, publish a final `osac_error` using the release
+  guide's result and error procedure.
 - Treat already absent as successful cleanup after resolving any pending
   work that could recreate the resource. For a permitted no-op, document
   the manager that enforces policy and return ordinary success.
 
 Verify repeated create, changed input where supported, partial state,
 delayed deletion and repeat-delete with independent backend snapshots.
-Test cancellation by interrupting the create after provider acceptance,
+Test cancellation only on an isolated backend with disposable resources,
+test credentials, and fresh API IDs. Interrupt the test create after provider acceptance,
 starting cleanup with only the original API ID, and advancing accepted
 backend work independently. Include a cleanup conflict followed by late
 completion before the dependency clears. Check the selected resource and
