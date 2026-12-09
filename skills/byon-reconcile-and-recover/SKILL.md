@@ -2,7 +2,7 @@
 name: byon-reconcile-and-recover
 description: Makes OSAC Fabric Manager operations converge across replays, asynchronous acceptance, concurrent jobs, and cancellation. Use to repair partial provider state or ensure cleanup survives in-flight writes.
 metadata:
-  version: "0.6.1"
+  version: "0.6.2"
 ---
 
 # Reconcile Fabric Manager state
@@ -63,8 +63,8 @@ reported success.
 Verify repeated create, changed input where supported, partial state,
 delayed deletion and repeat-delete with independent backend snapshots.
 Test cancellation only on an isolated backend with disposable resources,
-test credentials, and fresh API IDs. Interrupt the test create after provider acceptance,
-starting cleanup with only the original API ID, and advancing accepted
-backend work independently. Include a cleanup conflict followed by late
+test credentials, and fresh API IDs. Interrupt the test create after provider
+acceptance. Start cleanup with the original stored input and no create result,
+then advance accepted backend work independently. Include a cleanup conflict followed by late
 completion before the dependency clears. Check the selected resource and
 same-CIDR neighbors after the scheduler runs and after the next delete.
