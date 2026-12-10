@@ -2,7 +2,7 @@
 name: byon-result-and-error-contract
 description: Publishes or diagnoses final AAP job results and errors for OSAC Fabric Manager tasks. Use to validate required output types, confirm an allocation, or classify failures and produce actionable diagnostics for conflicts or exhausted pools.
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
 ---
 
 # Return results OSAC accepts
@@ -79,9 +79,10 @@ ansible.builtin.set_stats:
   show the error in the console without publishing it to the final
   job artifact. Classify temporary
   transport or dependency state using the provider and OSAC contract.
-  Unsupported input, retired IDs, and irreconcilable allocation
-  problems should report the applicable final error. The controller
-  retries cleanup failures even when a delete reports a final error.
+  Report a final error for unsupported input, a provisioning write
+  rejected because its ID is retired, or an irreconcilable allocation
+  conflict. The controller retries cleanup failures even when a delete
+  reports a final error.
 - Build errors from known response semantics and safe request context.
   A full ExternalIPPool is final. Build the message from the recorded
   `external_ip_pool` snapshot. Include its API ID or CIDR and say it has
@@ -93,8 +94,10 @@ ansible.builtin.set_stats:
   confirmed under the same owner ID and a different immutable parent
   means the requested allocation conflicts with committed state.
   Report that conflict as final with safe context. Keep the existing
-  allocation for operator reconciliation. Use a read before mutation
-  or a provider write that atomically guards the expected parent.
+  allocation for operator reconciliation. Guard the expected parent
+  atomically when mutating the reservation, or use an equivalent documented
+  provider guarantee that covers the check and write. A pre-read alone
+  leaves a window for another write to commit.
   Apply `no_log` to tasks carrying credentials
   or sensitive bodies. Avoid interpolating arbitrary response text into
   facts displayed in logs, stats, or failure messages.

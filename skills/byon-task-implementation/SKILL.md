@@ -2,7 +2,7 @@
 name: byon-task-implementation
 description: Implements a selected OSAC Fabric Manager task in Ansible using recorded job input and a documented provider API. Use to map stored Subnet inputs, physical worker ports and leases, or routing and address allocations including standard CaaS ingress VIPs, policy rules, or attachment data to provider operations.
 metadata:
-  version: "0.5.3"
+  version: "0.5.4"
 ---
 
 # Implement provider fabric hooks
@@ -38,8 +38,12 @@ shipped with OSAC, follow the existing roles under
   Return `osac_result.network_segment` with the recorded `network_type`
   as `type` and the confirmed integer `l2_vni`. If confirmation is
   unavailable, return a typed retryable failure.
-  For delete, use the stored API ID, confirm removal before success,
-  and let already-absent cleanup succeed without a result.
+- For Subnet delete and ingress release, use the stored request. Confirm
+  absence after earlier accepted work settles or a provider guarantee
+  prevents that work from recreating the resource. A documented terminal
+  response can establish both conditions. If either remains unresolved
+  within the job budget, return a typed retryable failure. Once both hold,
+  already-absent cleanup succeeds without a result.
 
 - Branch attachment apply and delete on `network_attachment.interface.type`.
   For `physical`, use `target.host_name` plus the interface name and MAC
@@ -62,8 +66,9 @@ shipped with OSAC, follow the existing roles under
   ClusterOrder wins the candidate, publish a retryable `osac_error` and fail
   without publishing the candidate. Publish only the committed canonical
   IPv4 address as `osac_result.cluster_ingress.address`. Release by the same
-  stored Cluster API ID and treat an absent reservation as success. Release
-  emits no result and preserves other clusters even on overlapping Subnets.
+  stored Cluster API ID. Apply the cleanup checks above before returning
+  success. Release emits no result and preserves other clusters even on
+  overlapping Subnets.
 
 - Resolve bindings and translations from recorded target, network and
   address snapshots. Use the requested resource identity when updating
