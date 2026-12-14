@@ -58,6 +58,12 @@ route propagation by checking that the receiving node learned the
 expected prefix from the intended peer in the destination VRF. Use
 packet probes to verify forwarding. Attach the evidence to the Manager
 Design and use the target release's conformance guide to assess support.
-When preparing an upstream
-test contribution, see "Propose provider checks" in
-`docs/guides/conformance/running-the-conformance-suite.md`.
+
+For an upstream test contribution to `osac-project/osac`, follow the
+[conformance suite README](https://github.com/osac-project/osac/blob/main/tests/conformance/README.md#marking-a-test)
+for pytest markers and profile selection. Describe the release contract,
+applicable service profiles, expected results, and test-owned fixture
+cleanup. Propose settings-presence checks as non-blocking and required
+artifact and forwarding checks as blocking where supported by the profile.
+Discuss any fabric-specific selector or catalog change with the suite
+maintainers.

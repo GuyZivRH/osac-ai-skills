@@ -2,7 +2,7 @@
 name: byon-test-and-troubleshoot
 description: Tests OSAC Fabric Manager tasks through release-matched Ansible and AAP and verifies provider state. Use to reproduce a regression, diagnose a failed job, or validate a provider release.
 metadata:
-  version: "0.5.0"
+  version: "0.5.1"
 ---
 
 # Prove the provider behavior
