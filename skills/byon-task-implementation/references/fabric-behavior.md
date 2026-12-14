@@ -13,6 +13,24 @@ complete job inputs.
   the same MAC (`0a:58` plus the four gateway IPv4 bytes), or document the
   dual-MAC behavior and verify it in the lab.
 
+### Diagnose a missing parent VNI
+
+Compare the running operator and AAP execution-environment image digests
+with the target release. Check the resolved NetworkClass manager pair and
+network type. Use the VirtualNetwork API ID to correlate the hub
+VirtualNetwork CR, its Fabric create job's final `osac_result`,
+and the stored Subnet input and actual AAP launch input, if dispatched.
+Read the accepted VNI on the hub CR.
+
+In Kubernetes-backed EVPN releases that wait for `status.l3Vni`, a
+missing value can block fresh Subnet dispatch. If no job was launched,
+capture the Subnet CR's Ready condition and its message. Escalate that
+handoff to the administrator with the correlated evidence. Provider state cannot
+populate OSAC's accepted status or satisfy a Kubernetes consumer of it.
+Keep the release-specific result shape. Publish the stable integer
+`l3_vni` when the contract requires it and omit it when the contract
+forbids it.
+
 ## Physical worker ports and DHCP
 
 - Repair Fabric DHCP over `ipam.physical_ipv4_cidrs` before moving the

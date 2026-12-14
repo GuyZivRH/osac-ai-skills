@@ -2,7 +2,7 @@
 name: byon-package-and-register
 description: Builds, registers, and upgrades an OSAC Fabric Manager in its AAP execution environment. Use for collection installation, NetworkClass selection, runtime settings and TLS, or image rollout and rollback.
 metadata:
-  version: "0.4.3"
+  version: "0.5.0"
 ---
 
 # Package and register the manager
@@ -30,6 +30,12 @@ definition, registration, settings inventory, and
    preserve its shipped packages and collections.
    Run OSAC's generic playbook with the actual role inside the built image
    in the simulator or an approved lab.
+   After push, obtain the digest from the registry or push output and
+   require `sha256:` followed by exactly 64 lowercase hexadecimal digits.
+   Hand over `repository@digest` and check the effective
+   `aap.configAsCode.eeImage` value before rollout. Smoke-test that
+   pinned image as the non-root runner with a writable `HOME`, such as
+   `/tmp` when writable.
 2. For a new registration, produce an immutable ConfigMap labelled
    `osac.openshift.io/network-fabric-manager: "true"`. Check `data.name`,
    the non-OSAC fully qualified `data.ansible_role`, and
@@ -54,7 +60,10 @@ definition, registration, settings inventory, and
 4. For an image-only upgrade, record the current image digest and
    the selected registration and role. Retain the NetworkClass and
    registration. Set the replacement digest with
-   `aap.configAsCode.eeImage` using the release procedure. In a lab,
+   `aap.configAsCode.eeImage` using the release procedure. For the
+   administrator's preflight and deployment steps, see "Roll out an
+   image-only change" in the Fabric Manager guide when available. Check the
+   selected role and running image ID in a real AAP job. In a lab,
    replay existing stored input and verify its stable result, then check
    scoped cleanup and a fresh resource lifecycle. Record the previous
    digest and restore it with the same manager identity if the new image

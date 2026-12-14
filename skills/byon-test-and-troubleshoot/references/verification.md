@@ -43,3 +43,21 @@ readiness separately. Verify the data path for the enabled profiles:
 
 Record observed results independently for standalone hooks, release
 conformance and live forwarding.
+
+### Record manual evidence
+
+For each enabled profile, record the OSAC release, provider collection
+commit and version, and provider EE digest. Record the published suite
+digest if used. Identify a diagnostic local build by its source revision
+and image identity, or mark the suite as unavailable or unrun.
+
+Record which checks ran and what passed, failed, or was skipped. Keep
+redacted AAP task results and errors, independent provider-state reads,
+packet forwarding and isolation checks, and teardown evidence. Verify
+route propagation by checking that the receiving node learned the
+expected prefix from the intended peer in the destination VRF. Use
+packet probes to verify forwarding. Attach the evidence to the Manager
+Design and use the target release's conformance guide to assess support.
+When preparing an upstream
+test contribution, see "Propose provider checks" in
+`docs/guides/conformance/running-the-conformance-suite.md`.

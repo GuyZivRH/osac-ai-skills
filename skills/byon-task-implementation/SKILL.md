@@ -2,7 +2,7 @@
 name: byon-task-implementation
 description: Implements a selected OSAC Fabric Manager task in Ansible using recorded job input and a documented provider API. Use to map stored Subnet inputs, physical worker ports and leases, or routing and address allocations including standard CaaS ingress VIPs, policy rules, or attachment data to provider operations.
 metadata:
-  version: "0.5.4"
+  version: "0.6.0"
 ---
 
 # Implement provider fabric hooks
@@ -28,6 +28,9 @@ shipped with OSAC, follow the existing roles under
   before creating or repairing the segment. An unavailable or pending
   allocation can be retried. A confirmed different parent VNI is final.
   A provider guard that establishes the same precondition is also valid.
+  If the accepted value is missing, use the
+  [parent VNI diagnostic](references/fabric-behavior.md#diagnose-a-missing-parent-vni)
+  before changing provider state.
 - A segment can already have its own L2 VNI and still need repair.
   Reconcile the same API ID in the recorded routing domain and retain
   that allocation. Use every recorded `ipam.physical_ipv4_cidrs` range
